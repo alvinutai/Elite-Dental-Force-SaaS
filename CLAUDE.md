@@ -1,16 +1,35 @@
 # CLAUDE.md — Elite Dental Force SaaS
 
 > This file provides context for AI assistants working in this repository.
+> **Last updated:** 2026-02-13
+
+## Current Project Status
+
+**Stage: Pre-implementation (Greenfield)**
+
+This repository has been initialized with architectural documentation only. No application code, dependencies, or configuration files exist yet. The first task for any contributor is to **bootstrap the project** (see [Bootstrapping the Project](#bootstrapping-the-project) below).
+
+**What exists:**
+- `CLAUDE.md` — This file (architectural guidance and conventions)
+
+**What does NOT exist yet:**
+- `package.json`, `tsconfig.json`, `next.config.ts`, `tailwind.config.ts`
+- `prisma/schema.prisma` and all database artifacts
+- `src/` directory and all application code
+- `tests/` directory
+- `.env.example`, `.eslintrc.cjs`, `.prettierrc`
+- `docker-compose.yml`, `.github/workflows/`
+- `README.md`
+
+---
 
 ## Project Overview
 
 **Elite Dental Force SaaS** is a multi-tenant dental practice management platform. It provides dental offices with tools for patient management, appointment scheduling, billing/insurance, treatment planning, and staff administration — all delivered as a cloud-hosted SaaS product.
 
-This is a greenfield project. The repository was initialized without starter code; all architecture, conventions, and implementation are being built from scratch.
-
 ---
 
-## Tech Stack (Planned)
+## Tech Stack
 
 | Layer            | Technology                        |
 | ---------------- | --------------------------------- |
@@ -87,6 +106,72 @@ This is a greenfield project. The repository was initialized without starter cod
 
 ---
 
+## Bootstrapping the Project
+
+Since no code exists yet, the first implementation task is project initialization. Follow this order:
+
+### Step 1: Initialize Next.js with TypeScript
+
+```bash
+npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"
+```
+
+> **Note:** Running in the current directory (`.`) will scaffold around the existing `CLAUDE.md`.
+
+### Step 2: Install Core Dependencies
+
+```bash
+# Database
+npm install prisma @prisma/client
+npx prisma init
+
+# Auth
+npm install next-auth@beta
+
+# Validation
+npm install zod
+
+# UI
+npx shadcn-ui@latest init
+
+# State management
+npm install zustand
+
+# Payments
+npm install stripe @stripe/stripe-js
+
+# Email
+npm install resend
+
+# AWS S3 (file storage)
+npm install @aws-sdk/client-s3 @aws-sdk/s3-request-presigner
+```
+
+### Step 3: Dev Dependencies
+
+```bash
+# Testing
+npm install -D vitest @vitejs/plugin-react jsdom @testing-library/react @testing-library/jest-dom
+npm install -D @playwright/test
+
+# Formatting
+npm install -D prettier prettier-plugin-tailwindcss
+```
+
+### Step 4: Configure Prisma Schema
+
+Initialize `prisma/schema.prisma` with the core entities defined in the [Domain Model](#core-entities) section below.
+
+### Step 5: Set Up Environment Variables
+
+Create `.env.example` with all required variables (see [Environment Variables](#environment-variables)).
+
+### Step 6: Configure Docker for Local PostgreSQL
+
+Create `docker-compose.yml` for local development database.
+
+---
+
 ## Key Concepts & Domain Model
 
 ### Multi-Tenancy
@@ -120,7 +205,7 @@ This is a greenfield project. The repository was initialized without starter cod
 
 ## Development Workflow
 
-### Getting Started
+### Getting Started (After Bootstrap)
 
 ```bash
 # Install dependencies
@@ -142,7 +227,7 @@ npx prisma db seed
 npm run dev
 ```
 
-### Scripts (Expected)
+### Scripts
 
 | Script              | Purpose                             |
 | ------------------- | ----------------------------------- |
@@ -157,15 +242,18 @@ npm run dev
 | `npm run db:seed`   | Seed the database                   |
 | `npm run db:studio` | Open Prisma Studio                  |
 
+> **Note:** These scripts need to be added to `package.json` during bootstrap. `dev`, `build`, `start`, and `lint` are created by `create-next-app`. The rest must be added manually.
+
 ### Environment Variables
 
-Key variables (see `.env.example` for full list):
+Key variables (define in `.env.example`):
 
 ```
 DATABASE_URL=              # PostgreSQL connection string
 NEXTAUTH_SECRET=           # Auth.js secret
-NEXTAUTH_URL=              # App URL
+NEXTAUTH_URL=              # App URL (http://localhost:3000 for dev)
 STRIPE_SECRET_KEY=         # Stripe secret key
+STRIPE_PUBLISHABLE_KEY=    # Stripe publishable key
 STRIPE_WEBHOOK_SECRET=     # Stripe webhook signing secret
 RESEND_API_KEY=            # Email service key
 S3_BUCKET=                 # File storage bucket
@@ -183,7 +271,7 @@ S3_SECRET_ACCESS_KEY=      # File storage secret
 - Use `strict: true` in tsconfig. No `any` types except when absolutely necessary (and comment why).
 - Prefer `interface` for object shapes, `type` for unions/intersections.
 - Use `as const` for literal objects where appropriate.
-- Name types/interfaces in PascalCase. Prefix interfaces with nothing (no `I` prefix).
+- Name types/interfaces in PascalCase. No `I` prefix on interfaces.
 
 ### React & Components
 
@@ -329,19 +417,38 @@ export async function GET() {
 }
 ```
 
+### Prisma Client Singleton
+
+```typescript
+// src/lib/db.ts
+import { PrismaClient } from "@prisma/client";
+
+const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
+
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({
+    log: process.env.NODE_ENV === "development" ? ["query"] : [],
+  });
+
+if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+```
+
 ---
 
 ## AI Assistant Guidelines
 
 When working in this repository:
 
-1. **Read before writing.** Always read existing files before modifying them.
-2. **Respect tenant isolation.** Every data access must be scoped to the current organization. This is non-negotiable.
-3. **Validate at boundaries.** All server actions and API routes must validate input with Zod.
-4. **Keep it simple.** Don't over-abstract or add speculative features. Solve the current problem.
-5. **Server-first.** Default to server components and server-side logic. Only use `"use client"` when interactivity requires it.
-6. **Type everything.** No `any`. If a type is complex, define it in `src/types/`.
-7. **Test critical paths.** Write tests for business logic and critical user flows.
-8. **No secrets in code.** Use environment variables for all credentials and keys.
-9. **Follow existing patterns.** Look at how similar features are implemented before creating new patterns.
-10. **Atomic commits.** Make focused commits with clear messages describing what changed and why.
+1. **Check current status first.** Read the [Current Project Status](#current-project-status) section to understand what has been implemented. If the project hasn't been bootstrapped yet, start there before building features.
+2. **Read before writing.** Always read existing files before modifying them.
+3. **Respect tenant isolation.** Every data access must be scoped to the current organization. This is non-negotiable.
+4. **Validate at boundaries.** All server actions and API routes must validate input with Zod.
+5. **Keep it simple.** Don't over-abstract or add speculative features. Solve the current problem.
+6. **Server-first.** Default to server components and server-side logic. Only use `"use client"` when interactivity requires it.
+7. **Type everything.** No `any`. If a type is complex, define it in `src/types/`.
+8. **Test critical paths.** Write tests for business logic and critical user flows.
+9. **No secrets in code.** Use environment variables for all credentials and keys.
+10. **Follow existing patterns.** Look at how similar features are implemented before creating new patterns.
+11. **Atomic commits.** Make focused commits with clear messages describing what changed and why.
+12. **Update this file.** When you add new patterns, libraries, or significant structure, update the relevant sections of this CLAUDE.md so future assistants have accurate context.
