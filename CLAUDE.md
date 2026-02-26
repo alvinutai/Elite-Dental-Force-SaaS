@@ -6,11 +6,33 @@
 
 **Elite Dental Force SaaS** is a multi-tenant dental practice management platform. It provides dental offices with tools for patient management, appointment scheduling, billing/insurance, treatment planning, and staff administration — all delivered as a cloud-hosted SaaS product.
 
-This is a greenfield project. The repository was initialized without starter code; all architecture, conventions, and implementation are being built from scratch.
+---
+
+## Current Status
+
+**This is a greenfield project.** The repository has been initialized but contains no application code, configuration files, or dependencies yet. Everything needs to be built from scratch.
+
+### What exists
+
+- `CLAUDE.md` — this file (project guidance for AI assistants)
+
+### What needs to be scaffolded first
+
+Before any feature work can begin, the project requires bootstrapping:
+
+1. **Initialize the Next.js project** — `npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"`
+2. **Install core dependencies** — Prisma, Auth.js v5, Zod, Zustand, shadcn/ui, Stripe SDK, Resend
+3. **Configure TypeScript** — ensure `strict: true`
+4. **Set up Prisma** — `npx prisma init`, define the initial schema
+5. **Set up Auth.js** — configure NextAuth with credential/OAuth providers
+6. **Create `.env.example`** — document all required environment variables
+7. **Set up Docker Compose** — PostgreSQL for local development
+8. **Configure CI** — GitHub Actions for lint, type-check, and test
+9. **Initialize shadcn/ui** — `npx shadcn-ui@latest init`
 
 ---
 
-## Tech Stack (Planned)
+## Tech Stack
 
 | Layer            | Technology                        |
 | ---------------- | --------------------------------- |
@@ -33,7 +55,9 @@ This is a greenfield project. The repository was initialized without starter cod
 
 ---
 
-## Directory Structure (Target)
+## Target Directory Structure
+
+> None of this exists yet. This is the intended layout to follow when building.
 
 ```
 /
@@ -122,6 +146,8 @@ This is a greenfield project. The repository was initialized without starter cod
 
 ### Getting Started
 
+> These commands assume the project has been scaffolded. See "Current Status" above for bootstrapping steps.
+
 ```bash
 # Install dependencies
 npm install
@@ -142,7 +168,7 @@ npx prisma db seed
 npm run dev
 ```
 
-### Scripts (Expected)
+### Scripts (To Be Configured in package.json)
 
 | Script              | Purpose                             |
 | ------------------- | ----------------------------------- |
@@ -159,13 +185,14 @@ npm run dev
 
 ### Environment Variables
 
-Key variables (see `.env.example` for full list):
+Key variables (to be documented in `.env.example`):
 
 ```
 DATABASE_URL=              # PostgreSQL connection string
 NEXTAUTH_SECRET=           # Auth.js secret
-NEXTAUTH_URL=              # App URL
+NEXTAUTH_URL=              # App URL (http://localhost:3000 for dev)
 STRIPE_SECRET_KEY=         # Stripe secret key
+STRIPE_PUBLISHABLE_KEY=    # Stripe publishable key (client-safe)
 STRIPE_WEBHOOK_SECRET=     # Stripe webhook signing secret
 RESEND_API_KEY=            # Email service key
 S3_BUCKET=                 # File storage bucket
@@ -183,7 +210,7 @@ S3_SECRET_ACCESS_KEY=      # File storage secret
 - Use `strict: true` in tsconfig. No `any` types except when absolutely necessary (and comment why).
 - Prefer `interface` for object shapes, `type` for unions/intersections.
 - Use `as const` for literal objects where appropriate.
-- Name types/interfaces in PascalCase. Prefix interfaces with nothing (no `I` prefix).
+- Name types/interfaces in PascalCase. No `I` prefix on interfaces.
 
 ### React & Components
 
@@ -253,7 +280,7 @@ S3_SECRET_ACCESS_KEY=      # File storage secret
 
 ## Security Considerations
 
-- **HIPAA Awareness**: Dental patient data is health data. All PII/PHI must be handled with care.
+- **HIPAA Awareness**: Dental patient data is health data. All PII/PHI must be handled with care. Never log PHI. Encrypt data at rest and in transit.
 - **Tenant Isolation**: Every database query must be scoped to the authenticated user's organization. This is the highest-priority security invariant.
 - **Input Validation**: Validate and sanitize all user input server-side with Zod.
 - **Authentication**: All dashboard routes and API endpoints require authentication. Check session on every request.
@@ -261,10 +288,13 @@ S3_SECRET_ACCESS_KEY=      # File storage secret
 - **Environment Secrets**: Never commit `.env` files. Use `.env.example` as a template.
 - **No Sensitive Data in Client Bundles**: API keys, database credentials, and secrets must only exist in server-side code.
 - **CSRF Protection**: Auth.js handles CSRF for session-based auth. API routes used by external clients should use API keys.
+- **Audit Logging**: Sensitive operations (patient record access, data exports, role changes) should be logged for compliance.
 
 ---
 
 ## Common Patterns
+
+> These are reference patterns to follow when building. No code exists yet.
 
 ### Tenant-Scoped Query
 
@@ -329,13 +359,30 @@ export async function GET() {
 }
 ```
 
+### Prisma Client Singleton
+
+```typescript
+// src/lib/db.ts
+import { PrismaClient } from "@prisma/client";
+
+const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
+
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({
+    log: process.env.NODE_ENV === "development" ? ["query"] : [],
+  });
+
+if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+```
+
 ---
 
 ## AI Assistant Guidelines
 
 When working in this repository:
 
-1. **Read before writing.** Always read existing files before modifying them.
+1. **Read before writing.** Always read existing files before modifying them. Check what's already implemented to avoid duplicating work.
 2. **Respect tenant isolation.** Every data access must be scoped to the current organization. This is non-negotiable.
 3. **Validate at boundaries.** All server actions and API routes must validate input with Zod.
 4. **Keep it simple.** Don't over-abstract or add speculative features. Solve the current problem.
@@ -345,3 +392,5 @@ When working in this repository:
 8. **No secrets in code.** Use environment variables for all credentials and keys.
 9. **Follow existing patterns.** Look at how similar features are implemented before creating new patterns.
 10. **Atomic commits.** Make focused commits with clear messages describing what changed and why.
+11. **Check current state.** This is a greenfield project. Before assuming infrastructure exists, verify that the relevant files/dependencies are in place. If they aren't, scaffold them first.
+12. **Bootstrap incrementally.** When adding new infrastructure (e.g., Prisma, Auth.js), set up the minimal working configuration before adding features on top of it.
